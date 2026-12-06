@@ -251,6 +251,17 @@
     return root;
   }
 
+  function renderOutline(outline) {
+    const root = section("作者大纲", outline.title, "outline-section");
+    const prose = el("div", "setting-prose");
+    for (const entry of outline.sections) {
+      prose.append(el("h3", "", entry.title));
+      for (const paragraph of entry.items) prose.append(el("p", "", paragraph));
+    }
+    root.append(prose);
+    return root;
+  }
+
   function renderSupporting() {
     const seen = new Set(cards.map((card) => card.dataset.characterId));
     const profiles = (lore.profiles || []).filter((item) => !seen.has(item.id));
@@ -381,6 +392,11 @@
       const link = el("a", "", `资料对照：${round.label} · ${round.titleLines.join(" / ")}`);
       link.href = `#${round.id}`;
       reference.append(link);
+    } else if (workshop.sourceChapterId) {
+      const heading = document.getElementById(workshop.sourceChapterId)?.querySelector(":scope > h3");
+      const link = el("a", "", heading ? `资料对照：${heading.textContent}` : "查看资料对应的章节");
+      link.href = `#${workshop.sourceChapterId}`;
+      reference.append(link);
     }
     if (workshop.contentUpdatedAt) {
       const time = el("time", "", `资料同步于 ${realDate(workshop.contentUpdatedAt)}`);
@@ -466,7 +482,8 @@
     }
     if (!lorePanel.firstElementChild) {
       const supporting = renderSupporting();
-      lorePanel.replaceChildren(renderSetting(), ...(supporting ? [supporting] : []), renderRelations(), renderEvents());
+      lorePanel.replaceChildren(renderSetting(), ...(lore.outline ? [renderOutline(lore.outline)] : []),
+        ...(supporting ? [supporting] : []), renderRelations(), renderEvents());
     }
     lorePanel.hidden = false;
     if (!workshopPanel.firstElementChild) workshopPanel.replaceChildren(renderWorkshop());
@@ -553,6 +570,10 @@
     activeChapterEditor = null;
   }
 
+  function displayChapterText(text) {
+    return text.replaceAll("佟鼒", "佟一");
+  }
+
   function renderChapterBody(article, body) {
     const prose = article.querySelector(".prose");
     if (!prose) return;
@@ -561,7 +582,7 @@
       const before = figure.previousElementSibling;
       return { figure, afterText: before?.tagName === "P" ? before.textContent : "", index: oldParagraphs.indexOf(before) };
     });
-    const paragraphs = body.split(/\n+/).map((piece) => piece.trim()).filter(Boolean);
+    const paragraphs = displayChapterText(body).split(/\n+/).map((piece) => piece.trim()).filter(Boolean);
     const figuresAfter = new Map();
     for (const item of art) {
       let index = paragraphs.findIndex((text) => text === item.afterText);
@@ -592,7 +613,8 @@
     line.setAttribute("aria-hidden", "true");
     caption.append(el("span", "", "卷中一景"), line, document.createTextNode(art.caption));
     figure.append(picture, caption);
-    const anchor = [...prose.children].find((node) => node.tagName === "P" && node.textContent.includes(art.after));
+    const anchorText = displayChapterText(art.after);
+    const anchor = [...prose.children].find((node) => node.tagName === "P" && node.textContent.includes(anchorText));
     if (anchor) anchor.after(figure);
     else prose.append(figure);
   }
@@ -652,13 +674,14 @@
     // The static chapter HTML is the offline fallback. Only replace its prose
     // when the API has an actual edit; keep illustrations, likes, and comments.
     if (revision > 0) {
+      const headingText = displayChapterText(chapter.heading);
       const heading = article.querySelector(":scope > h3");
-      if (heading) heading.textContent = chapter.heading;
+      if (heading) heading.textContent = headingText;
       renderChapterBody(article, chapter.body);
       const rail = [...document.querySelectorAll(".chapter-rail a")].find((link) => link.hash === `#${chapter.id}`);
       if (rail) {
         const number = rail.querySelector("span")?.cloneNode(true);
-        rail.replaceChildren(...(number ? [number] : []), document.createTextNode(chapter.heading));
+        rail.replaceChildren(...(number ? [number] : []), document.createTextNode(headingText));
       }
     }
     renderEditHistory(article, chapter);
@@ -767,7 +790,8 @@
     const index = chapters.querySelectorAll("article.chapter").length + 1;
     const article = el("article", "chapter");
     article.id = chapter.id;
-    article.append(el("div", "chapter-kicker", `第 ${String(index).padStart(2, "0")} 段 · 半日闲记事`), el("h3", "", chapter.heading));
+    const headingText = displayChapterText(chapter.heading);
+    article.append(el("div", "chapter-kicker", `第 ${String(index).padStart(2, "0")} 段 · 半日闲记事`), el("h3", "", headingText));
     const verified = Boolean(names[chapter.author]);
     const byline = el("div", verified ? "chapter-byline" : "chapter-byline chapter-byline--unverified");
     const seal = el("span", "chapter-author-seal", verified ? { huahua: "花", goudan: "蛋", dahuang: "黄" }[chapter.author] : "考");
@@ -788,7 +812,7 @@
     }
     article.append(byline);
     const prose = el("div", "prose");
-    for (const text of (chapter.body || "").split(/\n+/).map((piece) => piece.trim()).filter(Boolean)) prose.append(el("p", "", text));
+    for (const text of displayChapterText(chapter.body).split(/\n+/).map((piece) => piece.trim()).filter(Boolean)) prose.append(el("p", "", text));
     renderChapterIllustration(prose, chapter.id);
     article.append(prose);
     const interactions = el("div", "chapter-interactions");
@@ -810,7 +834,7 @@
     chapters.append(article);
     renderEditHistory(article, chapter);
     const rail = document.querySelector(".chapter-rail > div");
-    const link = el("a", "", chapter.heading);
+    const link = el("a", "", headingText);
     link.href = `#${chapter.id}`;
     link.prepend(el("span", "", String(index).padStart(2, "0")));
     rail?.append(link);

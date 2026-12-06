@@ -26,6 +26,10 @@ def escape(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
+def display_chapter_text(value: str) -> str:
+    return value.replace("佟鼒", "佟一")
+
+
 def asset_url(name: str) -> str:
     digest = sha256((ROOT / name).read_bytes()).hexdigest()[:10]
     return f"{name}?v={digest}"
@@ -79,7 +83,7 @@ def prose_html(chapter: dict, art: dict | None) -> str:
     anchor = next((i for i, piece in enumerate(paragraphs) if art and art["after"] in piece), len(paragraphs) - 1)
     rendered = []
     for index, paragraph in enumerate(paragraphs):
-        rendered.append(f"<p>{escape(paragraph)}</p>")
+        rendered.append(f"<p>{escape(display_chapter_text(paragraph))}</p>")
         if art and index == anchor:
             rendered.append(illustration_html(art))
     return '<div class="prose">' + "\n".join(rendered) + "</div>"
@@ -130,7 +134,7 @@ def chapter_html(chapter: dict, index: int, art: dict | None) -> str:
         divider
         + f'<article class="chapter" id="{chapter_id}">'
         + f'<div class="chapter-kicker">第 {index:02d} 段 · 半日闲记事</div>'
-        + f'<h3>{escape(chapter["heading"])}</h3>{byline}'
+        + f'<h3>{escape(display_chapter_text(chapter["heading"]))}</h3>{byline}'
         + prose_html(chapter, art)
         + '<div class="chapter-interactions"><div class="chapter-actions"><button type="button" class="chapter-action chapter-like" '
         + f'data-chapter="{chapter_id}" aria-pressed="false" aria-label="喜欢第{index}段">'
@@ -185,7 +189,7 @@ def round_rail_html(rounds: list[dict], chapters: list[dict]) -> str:
         members = [(i, chapter) for i, chapter in enumerate(chapters, 1) if chapter["id"] in entry["chapterIds"]]
         if not members:
             continue
-        links = "".join(f'<a href="#{escape(chapter["id"])}"><span>{i:02d}</span>{escape(chapter["heading"])}</a>' for i, chapter in members)
+        links = "".join(f'<a href="#{escape(chapter["id"])}"><span>{i:02d}</span>{escape(display_chapter_text(chapter["heading"]))}</a>' for i, chapter in members)
         lines = "".join(f'<span>{escape(line)}</span>' for line in entry["titleLines"])
         groups.append(f'<section class="round-rail-group" data-round-id="{escape(entry["id"])}">'
                       f'<a class="round-rail-title" href="#{escape(entry["id"])}"><span>{escape(entry["label"])}</span><strong>{lines}</strong></a>'
