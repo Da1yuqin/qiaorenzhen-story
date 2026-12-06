@@ -260,7 +260,7 @@
     for (const profile of profiles) {
       const item = el("article", "supporting-profile");
       const person = workshop.characters.find((entry) => entry.id === profile.id);
-      item.append(el("span", "", person?.name || profile.id), el("h3", "", profile.identity), el("p", "", profile.background));
+      item.append(el("span", "", person?.name || profile.name || profile.id), el("h3", "", profile.identity), el("p", "", profile.background));
       const conflict = el("p");
       conflict.append(el("strong", "", "心中所困"), document.createTextNode(profile.innerConflict || ""));
       item.append(conflict);
@@ -282,12 +282,15 @@
     const known = new Map(workshop.characters.map((person) => [person.id, person.name]));
     const relations = (lore.relations || []).filter((item) => known.has(item.from) && known.has(item.to));
     const ids = [...new Set(relations.flatMap((item) => [item.from, item.to]))];
+    const expanded = ids.length > 14;
+    const width = expanded ? 1500 : 1000, height = expanded ? 1120 : 600;
     const positions = new Map(ids.map((id, index) => [id, {
-      x: 500 + 385 * Math.cos(2 * Math.PI * index / ids.length - Math.PI / 2),
-      y: 300 + 215 * Math.sin(2 * Math.PI * index / ids.length - Math.PI / 2),
+      x: width / 2 + (expanded ? 620 : 385) * Math.cos(2 * Math.PI * index / ids.length - Math.PI / 2),
+      y: height / 2 + (expanded ? 450 : 215) * Math.sin(2 * Math.PI * index / ids.length - Math.PI / 2),
     }]));
     const map = el("div", "relation-map");
-    const svg = svgNode("svg", { viewBox: "0 0 1000 600", role: "img", "aria-label": "人物关系节点与连线图", preserveAspectRatio: "xMidYMid meet" });
+    if (expanded) map.classList.add("relation-map--expanded");
+    const svg = svgNode("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "人物关系节点与连线图", preserveAspectRatio: "xMidYMid meet" });
     for (const [index, relation] of relations.entries()) {
       const from = positions.get(relation.from), to = positions.get(relation.to);
       if (!from || !to) continue;
@@ -369,6 +372,21 @@
     wrapper.querySelector("#slider-max").textContent = storyDate(fromStamp(max));
     wrapper.querySelector("#current-story-time").textContent = storyDate(current);
     wrapper.querySelector("#story-summary").textContent = workshop.summary || "";
+    const reference = el("p", "workshop-reference");
+    let rounds = [];
+    try { rounds = JSON.parse(document.querySelector("#story-rounds")?.textContent || "[]"); } catch { /* A date-only site can still load the workshop. */ }
+    const round = rounds.find((item) => item.chapterIds.includes(workshop.sourceChapterId));
+    if (round) {
+      const link = el("a", "", `资料对照：${round.label} · ${round.titleLines.join(" / ")}`);
+      link.href = `#${round.id}`;
+      reference.append(link);
+    }
+    if (workshop.contentUpdatedAt) {
+      const time = el("time", "", `资料同步于 ${realDate(workshop.contentUpdatedAt)}`);
+      time.dateTime = workshop.contentUpdatedAt;
+      reference.append(time);
+    }
+    if (reference.childElementCount) wrapper.querySelector("#story-summary").after(reference);
     const marks = wrapper.querySelector(".range-marks");
     const labels = wrapper.querySelector(".slider-events");
     for (const item of milestones) {
@@ -458,11 +476,11 @@
   async function restoreSession() {
     try {
       const [story, data] = await Promise.all([api("/api/story"), api("/api/workshop")]);
-      if (!story.session || !data.state || !data.lore) throw new Error("作者会话已过期，请重新登录。");
+      if (!story.session || !data.state || !(data.state.lore || data.lore)) throw new Error("作者会话已过期，请重新登录。");
       if (Array.isArray(story.chapters)) for (const chapter of story.chapters) applyChapter(chapter);
       session = story.session;
       workshop = data.state;
-      lore = data.lore;
+      lore = data.state.lore || data.lore;
       await loadProtectedPortrait(data.portrait);
       revealAuthor();
     } catch (error) {
@@ -488,9 +506,9 @@
       saveToken(data.token);
       session = data.session;
       const privateData = await api("/api/workshop");
-      if (!privateData.state || !privateData.lore) throw new Error("作者设定暂时无法读取。");
+      if (!privateData.state || !(privateData.state.lore || privateData.lore)) throw new Error("作者设定暂时无法读取。");
       workshop = privateData.state;
-      lore = privateData.lore;
+      lore = privateData.state.lore || privateData.lore;
       loginForm.reset();
       await loadProtectedPortrait(privateData.portrait);
       revealAuthor();
