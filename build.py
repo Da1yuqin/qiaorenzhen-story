@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 STORY = ROOT / "data" / "story.json"
 SITE_LOG = ROOT / "data" / "site-log.json"
 SITE_CHANGELOG = ROOT / "data" / "site-changelog.json"
+CHAPTER_ROUNDS = ROOT / "data" / "chapter-rounds.json"
 OUTPUT = ROOT / "index.html"
 AUTHOR_NAMES = {"huahua": "花花", "goudan": "狗蛋", "dahuang": "大黄"}
 AUTHOR_SEALS = {"huahua": "花", "goudan": "蛋", "dahuang": "黄"}
@@ -143,6 +144,55 @@ def chapter_html(chapter: dict, index: int, art: dict | None) -> str:
     )
 
 
+def load_rounds(chapters: list[dict]) -> list[dict]:
+    rounds = json.loads(CHAPTER_ROUNDS.read_text(encoding="utf-8"))
+    chapter_ids = []
+    round_ids = set()
+    for entry in rounds:
+        round_id = entry["id"]
+        if not re.fullmatch(r"round-\d+", round_id) or round_id in round_ids:
+            raise ValueError(f"Invalid or duplicate round id: {round_id}")
+        round_ids.add(round_id)
+        if len(entry["titleLines"]) != 2 or any(not line.strip() for line in entry["titleLines"]):
+            raise ValueError(f"Expected two title lines: {round_id}")
+        if not entry["chapterIds"] or any(not re.fullmatch(r"[a-z0-9-]+", value) for value in entry["chapterIds"]):
+            raise ValueError(f"Invalid chapter ids: {round_id}")
+        chapter_ids.extend(entry["chapterIds"])
+    if len(chapter_ids) != len(set(chapter_ids)):
+        raise ValueError("A chapter cannot belong to two rounds")
+    static_ids = [chapter["id"] for chapter in chapters]
+    if [value for value in chapter_ids if value in static_ids] != static_ids:
+        raise ValueError("Round order must cover the static chapters in their reading order")
+    return rounds
+
+
+def round_heading_html(entry: dict) -> str:
+    lines = "".join(f'<span>{escape(line)}</span>' for line in entry["titleLines"])
+    return (f'<header class="story-round-heading" id="{escape(entry["id"])}">'
+            f'<p class="story-round-number">{escape(entry["label"])}</p><h3>{lines}</h3></header>')
+
+
+def round_manifest_html(rounds: list[dict]) -> str:
+    payload = json.dumps(rounds, ensure_ascii=False, separators=(",", ":"))
+    for character, replacement in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"), ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+        payload = payload.replace(character, replacement)
+    return f'<script type="application/json" id="story-rounds" data-next-label="后续新章">{payload}</script>'
+
+
+def round_rail_html(rounds: list[dict], chapters: list[dict]) -> str:
+    groups = []
+    for entry in rounds:
+        members = [(i, chapter) for i, chapter in enumerate(chapters, 1) if chapter["id"] in entry["chapterIds"]]
+        if not members:
+            continue
+        links = "".join(f'<a href="#{escape(chapter["id"])}"><span>{i:02d}</span>{escape(chapter["heading"])}</a>' for i, chapter in members)
+        lines = "".join(f'<span>{escape(line)}</span>' for line in entry["titleLines"])
+        groups.append(f'<section class="round-rail-group" data-round-id="{escape(entry["id"])}">'
+                      f'<a class="round-rail-title" href="#{escape(entry["id"])}"><span>{escape(entry["label"])}</span><strong>{lines}</strong></a>'
+                      f'<div class="round-rail-chapters">{links}</div></section>')
+    return "\n".join(groups)
+
+
 def character_html(person: dict, index: int) -> str:
     seal = CHARACTER_SEALS[person["id"]]
     return (
@@ -198,14 +248,21 @@ def main() -> None:
     chapters = story["chapters"]
     if len(chapters) < 17 or len({chapter["id"] for chapter in chapters}) != len(chapters):
         raise ValueError("Expected at least the 17 distinct public chapters in this edition")
+    rounds = load_rounds(chapters)
+    round_for_chapter = {chapter_id: entry for entry in rounds for chapter_id in entry["chapterIds"]}
     illustration_manifest = illustration_manifest_html(story["illustrations"])
     artwork = {art["chapterId"]: art for art in story["illustrations"]}
     characters = "\n".join(character_html(person, i) for i, person in enumerate(story["readerCharacters"]))
-    rail = "\n".join(
-        f'<a href="#{escape(chapter["id"])}"><span>{i:02d}</span>{escape(chapter["heading"])}</a>'
-        for i, chapter in enumerate(chapters, 1)
-    )
-    content = "\n".join(chapter_html(chapter, i, artwork.get(chapter["id"])) for i, chapter in enumerate(chapters, 1))
+    rail = round_rail_html(rounds, chapters)
+    content_parts = []
+    shown_rounds = set()
+    for i, chapter in enumerate(chapters, 1):
+        entry = round_for_chapter[chapter["id"]]
+        if entry["id"] not in shown_rounds:
+            content_parts.append(round_heading_html(entry))
+            shown_rounds.add(entry["id"])
+        content_parts.append(chapter_html(chapter, i, artwork.get(chapter["id"])))
+    content = "\n".join(content_parts)
     document = f'''<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -220,6 +277,7 @@ def main() -> None:
   <link rel="stylesheet" href="{asset_url('author.css')}">
   <script>window.QIAORENZHEN_STORY_API_BASE = "{escape(STORY_API_BASE)}"; window.QIAORENZHEN_AUTHOR_API_BASE = "{escape(STORY_API_BASE)}";</script>
   {illustration_manifest}
+  {round_manifest_html(rounds)}
   <script src="{asset_url('site.js')}" defer></script>
   <script src="{asset_url('engagement.js')}" defer></script>
   <script src="{asset_url('author.js')}" defer></script>
@@ -272,7 +330,7 @@ def main() -> None:
   <div id="author-workshop" hidden></div>
   <section class="reading-section" id="story-start" aria-labelledby="story-title">
     <div class="reading-head"><div><div class="section-label"><span>正文</span><i></i></div><h2 id="story-title">故事，从这里开始。</h2></div><div class="reading-options"><span class="chapter-count">共 {len(chapters)} 段 · 持续连载</span><label class="chapter-author-option"><input type="checkbox" id="chapter-author-toggle" checked><span class="chapter-author-switch" aria-hidden="true"></span><span>显示作者</span></label></div></div>
-    <div class="reading-layout"><details class="chapter-rail"><summary><span>卷页目录</span><span class="chapter-rail-caret" aria-hidden="true"></span></summary><div role="navigation" aria-label="章节目录">{rail}</div></details><div class="chapters">{content}</div></div>
+    <div class="reading-layout"><details class="chapter-rail"><summary><span>章回目录</span><span class="chapter-rail-caret" aria-hidden="true"></span></summary><div role="navigation" aria-label="章节目录">{rail}</div></details><div class="chapters">{content}</div></div>
   </section>
   <section class="reader-end"><div class="end-ornament">✦</div><p>后来的事，还要等下一位执笔的人。</p><button type="button" class="story-like" aria-pressed="false"><span class="heart-mark" aria-hidden="true">♡</span> 喜欢这个故事</button><span class="like-save-note">喜欢会先记在当前浏览器。</span></section>
   <section class="comments-section" id="story-comments" aria-labelledby="story-comments-title">

@@ -133,6 +133,19 @@ a { color: inherit; }
 .chapter-rail a:hover, .chapter-rail .active { color: var(--jade-deep); border-left-color: var(--jade-deep); background: #eff2e9; }
 .chapter-rail a span { color: var(--seal); font: 10px/1.7 var(--font-ui); }
 .chapters { min-width: 0; max-width: 760px; margin: 0 auto; }
+.story-round-heading { margin: 72px 0 44px; padding: 26px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; scroll-margin-top: 110px; }
+.story-round-heading:first-child { margin-top: 0; }
+.story-round-number { margin: 0 0 16px; color: var(--seal); font: 500 12px/1.6 var(--font-ui); letter-spacing: .25em; }
+.story-round-heading h3 { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em 1.2em; margin: 0; color: var(--ink); font: 500 clamp(22px, 2.5vw, 30px)/1.7 var(--font-reading); letter-spacing: .06em; }
+.story-round-heading h3 span { white-space: nowrap; }
+.chapters .chapter > h3 { color: var(--ink-faint); font-size: clamp(20px, 2.1vw, 25px); }
+.round-rail-group + .round-rail-group { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.chapter-rail .round-rail-title { grid-template-columns: 3.3em minmax(0, 1fr); align-items: start; padding-top: 12px; padding-bottom: 9px; color: var(--jade-deep); }
+.round-rail-title strong { min-width: 0; font: 500 13px/1.8 var(--font-reading); }
+.chapter-rail .round-rail-title strong span { display: block; color: inherit; font: inherit; }
+.round-rail-chapters { padding-left: 10px; }
+.chapter-rail .round-rail-chapters a { padding-top: 6px; padding-bottom: 6px; font-size: 11px; }
+.round-rail-next { margin: 12px 0 4px; padding-left: 12px; color: var(--ink-faint); font: 12px/1.6 var(--font-ui); }
 .story-divider { margin: 0 0 58px; padding: 17px 22px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; color: var(--ink-faint); font: 11px/1.8 var(--font-reading); letter-spacing: .15em; overflow-wrap: anywhere; }
 .chapter { padding-bottom: 70px; margin-bottom: 68px; border-bottom: 1px solid var(--line); scroll-margin-top: 35px; }
 .chapter:last-child { border-bottom: 0; margin-bottom: 0; }

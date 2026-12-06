@@ -25,6 +25,101 @@
     chapterRail.open = false;
     chapterRail.querySelector("summary")?.focus();
   });
+
+  const roundsManifest = document.querySelector("#story-rounds");
+  let storyRounds = [];
+  try {
+    const records = JSON.parse(roundsManifest?.textContent || "[]");
+    if (Array.isArray(records)) storyRounds = records;
+  } catch { /* The original date-based directory remains usable. */ }
+
+  function syncStoryRounds() {
+    const chapters = document.querySelector(".chapters");
+    const directory = chapterRail?.querySelector(":scope > div");
+    if (!chapters || !directory || !storyRounds.length) return;
+    const articles = [...chapters.querySelectorAll("article.chapter")];
+    const byId = new Map(articles.map((article) => [article.id, article]));
+    const links = new Map([...directory.querySelectorAll("a")]
+      .filter((link) => byId.has(link.hash.slice(1)))
+      .map((link) => [link.hash.slice(1), link]));
+    const chapterLinks = new Map(articles.map((article, index) => {
+      const link = links.get(article.id) || document.createElement("a");
+      link.href = `#${article.id}`;
+      const number = document.createElement("span");
+      number.textContent = String(index + 1).padStart(2, "0");
+      link.replaceChildren(number, document.createTextNode(article.querySelector(":scope > h3")?.textContent || ""));
+      return [article.id, link];
+    }));
+    const groups = document.createDocumentFragment();
+    const grouped = new Set();
+    const visibleRounds = new Set();
+    for (const round of storyRounds) {
+      const present = round.chapterIds.map((id) => byId.get(id)).filter(Boolean);
+      if (!present.length) continue;
+      visibleRounds.add(round.id);
+      let heading = document.getElementById(round.id);
+      if (!heading) {
+        heading = document.createElement("header");
+        heading.id = round.id;
+        heading.className = "story-round-heading";
+        const number = document.createElement("p");
+        number.className = "story-round-number";
+        number.textContent = round.label;
+        const title = document.createElement("h3");
+        for (const line of round.titleLines) {
+          const span = document.createElement("span");
+          span.textContent = line;
+          title.append(span);
+        }
+        heading.append(number, title);
+      }
+      present[0].before(heading);
+      const group = document.createElement("section");
+      group.className = "round-rail-group";
+      group.dataset.roundId = round.id;
+      const roundLink = document.createElement("a");
+      roundLink.className = "round-rail-title";
+      roundLink.href = `#${round.id}`;
+      const label = document.createElement("span");
+      label.textContent = round.label;
+      const title = document.createElement("strong");
+      for (const line of round.titleLines) {
+        const span = document.createElement("span");
+        span.textContent = line;
+        title.append(span);
+      }
+      roundLink.append(label, title);
+      const dates = document.createElement("div");
+      dates.className = "round-rail-chapters";
+      for (const article of present) {
+        dates.append(chapterLinks.get(article.id));
+        grouped.add(article.id);
+      }
+      group.append(roundLink, dates);
+      groups.append(group);
+    }
+    const next = articles.filter((article) => !grouped.has(article.id));
+    if (next.length) {
+      const group = document.createElement("section");
+      group.className = "round-rail-group";
+      const label = roundsManifest?.dataset.nextLabel;
+      if (label) {
+        const title = document.createElement("p");
+        title.className = "round-rail-next";
+        title.textContent = label;
+        group.append(title);
+      }
+      for (const article of next) group.append(chapterLinks.get(article.id));
+      groups.append(group);
+    }
+    for (const heading of chapters.querySelectorAll(":scope > .story-round-heading")) {
+      if (!visibleRounds.has(heading.id)) heading.remove();
+    }
+    directory.replaceChildren(groups);
+  }
+
+  syncStoryRounds();
+  document.addEventListener("story:chapter-added", syncStoryRounds);
   const popup = document.querySelector("#like-popup");
   const portrait = popup.querySelector(".like-popup > .author-avatar");
   const title = popup.querySelector("#popup-title");
