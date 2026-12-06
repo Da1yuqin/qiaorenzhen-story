@@ -327,8 +327,9 @@
       const item = el("li");
       item.append(el("span", "event-index", String(index + 1).padStart(2, "0")));
       if (/^\d{4}-\d\d-\d\d/.test(event.at || "")) {
-        const time = el("time", "", storyDate(event.at));
-        time.dateTime = event.at;
+        const phase = event.at.slice(10);
+        const time = el("time", "", storyDate(event.at) + (phase.startsWith("T") ? "" : phase));
+        time.dateTime = event.at.slice(0, 10);
         item.append(time);
       } else item.append(el("span", "event-time", event.at));
       item.append(el("h3", "", event.label), el("p", "", event.note));
