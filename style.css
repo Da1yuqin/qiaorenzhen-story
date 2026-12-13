@@ -101,6 +101,8 @@ a { color: inherit; }
 .intro-card[data-character-id="tong"]:not(.intro-card--flipped) .intro-portrait {
   background-image: url("assets/tong-yi-age-19.jpg");
   background-size: cover;
+  /* Keep the face in view when the cards widen at the tablet breakpoints. */
+  background-position-y: min(7%, calc(53% + 77px));
 }
 .intro-card-copy { flex: 1; padding: 22px 21px 26px; }
 .intro-number { display: block; margin-bottom: 14px; color: var(--seal); font: 12px/1 var(--font-reading); letter-spacing: .08em; }
