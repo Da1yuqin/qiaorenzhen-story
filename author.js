@@ -846,11 +846,17 @@
 
   async function syncPublicChapters() {
     if (!publicApiBase) return;
+    // A shared link may point to a chapter or round that arrives with the API.
+    const fragment = location.hash;
+    const pending = /^#(?:chapter|round)-\d+$/.test(fragment) && !document.getElementById(fragment.slice(1));
     try {
       const response = await fetch(`${publicApiBase}/api/story`, { cache: "no-store", mode: "cors" });
       if (!response.ok) return;
       const data = await response.json();
       if (Array.isArray(data.chapters)) for (const chapter of data.chapters) applyChapter(chapter);
+      if (pending && location.hash === fragment && window.scrollY === 0) {
+        document.getElementById(fragment.slice(1))?.scrollIntoView({ behavior: "instant" });
+      }
     } catch { /* The published static chapters stay readable if the API is offline. */ }
   }
 
