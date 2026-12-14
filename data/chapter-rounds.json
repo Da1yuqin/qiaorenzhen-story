@@ -198,5 +198,18 @@
     "chapterIds": [
       "chapter-23"
     ]
+  },
+  {
+    "id": "round-17",
+    "label": "第十七回",
+    "titleLines": [
+      "赛关索夺书邀佳客",
+      "俏缙云赴宴失芳踪"
+    ],
+    "chapterIds": [
+      "chapter-24",
+      "chapter-25",
+      "chapter-26"
+    ]
   }
 ]
